@@ -1,25 +1,12 @@
 import os
-
 import logging
-
-import pathway as pw
-
-from pathway.xpacks.llm.document_store import DocumentStore
-from pathway.xpacks.llm.servers import QASummaryRestServer
-
 from fastapi import FastAPI, HTTPException
-
 from dotenv import load_dotenv
-
 from pydantic import BaseModel
-
 from presidio_analyzer import AnalyzerEngine, RecognizerResult
 from typing import List
-
 from sentence_transformers import SentenceTransformer, util
 import numpy as np
-
-pw.set_license_key('239239-349AF7-177B05-8B461E-8D449B-V3')
 
 # loading environment variables
 load_dotenv()
@@ -43,14 +30,35 @@ logging.basicConfig(
 
 app = FastAPI()
 
+class Document:
+    def __init__(self, source: str, text: str):
+        self.source = source
+        self.text = text
+
+class SimpleDocumentStore:
+    def __init__(self):
+        self.documents = []
+    
+    def add_document(self, source: str, text: str):
+        self.documents.append(Document(source, text))
+    
+    def get_all_documents(self):
+        return self.documents
+    
+    def get_document_by_index(self, index: int):
+        return self.documents[index] if 0 <= index < len(self.documents) else None
+
 class DocumentIndexingApp(BaseModel):
-    document_store: DocumentStore
-    data_file: list[str] = ['data/data.txt', 'data/data2.txt]
+    document_store: SimpleDocumentStore = SimpleDocumentStore()
+    data_files: list[str] = ['data/data.txt', 'data/data2.txt']
     host: str = "0.0.0.0"
     port: int = 8000
     with_cache: bool = True
     terminate_on_error: bool = False
     model: SentenceTransformer = SentenceTransformer('all-MiniLM-L6-v2')
+
+    class Config:
+        arbitrary_types_allowed = True
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
@@ -112,7 +120,7 @@ class DocumentIndexingApp(BaseModel):
 
     
 # instantiating the app
-document_indexing_app = DocumentIndexingApp(document_store=DocumentStore())
+document_indexing_app = DocumentIndexingApp()
 
 @app.post("/feedback")
 async def feedback(user_id: str, input_text: str, rating: int):
